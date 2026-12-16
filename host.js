@@ -182,9 +182,18 @@
       gates: ['"JLE":true', '"bad":0,"sy_call":true'], timeout: 600000
     },
     {
+      /* The hardware gate (README-1404.md) is "safe":true. Stage 01's
+         JLE-patch branch sets window.__SR_SAFE=true with VERDICT
+         "SAFE-TO-DIE", but the later post-kexec/post-teardown srRun()
+         early-return can rewrite sr.VERDICT to "NO-WINDOW" (or "NOT-SAFE")
+         on the SAME object window.__SR points at, without touching
+         window.__SR_SAFE. The console is still safe (the kernel .text
+         patch verified in step 1 makes the destructor walk unreachable),
+         so gate on the flag the hardware session gated on, not on the
+         verdict string. */
       label: "safe-exit gate",
       path: null, lit: SAFE_EXIT_LIT,
-      gates: ['"verdict":"SAFE-TO-DIE"'], timeout: 180000
+      gates: ['"safe":true'], timeout: 180000
     },
     {
       label: "HEN loader",
@@ -292,8 +301,13 @@
             st.label + "  gate " + pyRepr(gateShown) + " " +
             (good ? "present" : "ABSENT"));
           if (!good) {
+            /* show the deepest unwrapped layer: a string result arrives
+               double-JSON-encoded, and the escaped form is unreadable on a TV */
+            var shown = String(cands[cands.length - 1]);
+            if (shown.length > 300) shown = shown.slice(0, 300) + "...";
             fail("step " + n + " (" + st.label + "): the console's answer does not " +
-              "contain " + pyRepr(gateShown) + " -- stopping before the next step");
+              "contain " + pyRepr(gateShown) + " -- answer: " + shown +
+              " -- stopping before the next step");
             return;
           }
           n++;

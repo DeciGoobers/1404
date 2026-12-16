@@ -69,8 +69,13 @@
     if (cmd.length > 100000) return { JLE: true, bad: 0, sy_call: true };
     if (cmd.length > 8000) return "H4 ready (selftest)";
     if (cmd.indexOf("safe:window.__SR_SAFE") >= 0 && cmd.length < 1000) {
-      return faultStep2 ? { safe: false, verdict: "NO" }
-                        : { safe: true, verdict: "SAFE-TO-DIE" };
+      /* Returns a STRING like the real JSON.stringify(...) literal, so the
+         fake console JSON.stringify()s it again - the double-encoded body
+         the real chain's ser() posts. The happy path uses the answer real
+         14.04 hardware gives after the JLE patch: safe true, but the later
+         srRun() early-return rewrote VERDICT to NO-WINDOW. */
+      return faultStep2 ? '{"safe":false,"verdict":null}'
+                        : '{"safe":true,"verdict":"NO-WINDOW"}';
     }
     if (cmd === "H4.load()") return JSON.stringify({ passed: true });
     if (cmd === "H4.mapit()") return JSON.stringify({ spotBad: 0 });
@@ -161,7 +166,9 @@
       check("run 2 failed at step 2", st2.state === "failed" && st2.step === 2 && st2.steps.length === 2,
             "state=" + st2.state + " step=" + st2.step + " steps=" + st2.steps.length);
       check("run 2 error names the missing gate",
-            String(st2.err).indexOf("does not contain '\"verdict\":\"SAFE-TO-DIE\"'") >= 0, String(st2.err));
+            String(st2.err).indexOf("does not contain '\"safe\":true'") >= 0, String(st2.err));
+      check("run 2 error includes the console's answer",
+            String(st2.err).indexOf('-- answer: {"safe":false,"verdict":null}') >= 0, String(st2.err));
       check("run 2 sent only 2 commands (stopped before step 3)", received.length === 2, "n=" + received.length);
       check("/jbstat tail includes JB2-GATE-FAILED",
             st2.tail.some(function (t) { return t.indexOf("JB2-GATE-FAILED") >= 0; }), "tail=" + st2.tail.length);

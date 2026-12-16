@@ -28,6 +28,11 @@
   #gostat{margin-top:14px;min-height:22px;color:#6d7b88;
     font:13px/1.5 Consolas,monospace;direction:ltr;text-align:center}
   #gostat.ok{color:#62e28e} #gostat.bad{color:#ff756d}
+  #diag{display:none;width:70vw;max-width:420px;max-height:32vh;overflow:auto;
+    margin-top:14px;padding:10px 12px;border:1px solid #39454f;border-radius:8px;
+    background:#0e151c;color:#c7d2dc;font:11px/1.45 Consolas,monospace;
+    text-align:left;white-space:pre-wrap;word-break:break-all;
+    -webkit-user-select:text;user-select:text;direction:ltr}
 </style>
 </head>
 <body>
@@ -38,6 +43,7 @@
   <button id="gobtn" disabled>WAIT</button>
   <div id="rail"><div id="fill"></div></div>
   <div id="gostat"></div>
+  <pre id="diag"></pre>
 </main>
 
 <script>
@@ -70,7 +76,13 @@
 <script>
 (function(){
   var b=document.getElementById("gobtn"),s=document.getElementById("gostat"),
-      f=document.getElementById("fill"),armed=false,pressed=false;
+      f=document.getElementById("fill"),d=document.getElementById("diag"),
+      armed=false,pressed=false;
+  function hideDiag(){ d.style.display="none"; d.textContent=""; }
+  function showDiag(t){
+    if(!t)return;
+    d.textContent=t; d.style.display="block"; d.scrollTop=d.scrollHeight;
+  }
 
   function get(u,cb){
     var x=new XMLHttpRequest();
@@ -105,7 +117,7 @@
   b.onclick=function(){
     if(b.disabled||pressed)return;
     pressed=true;b.disabled=true;b.textContent="RUN";
-    s.className="";s.textContent="";
+    s.className="";s.textContent="";hideDiag();
     get("/jb",function(st,j){
       if(!j||!j.ok){
         b.className="bad";s.className="bad";
@@ -125,10 +137,18 @@
             f.className="done";f.style.width="100%";
             b.className="done";b.textContent="DONE";
             s.className="ok";s.textContent="";
+            hideDiag();
           }else if(k.state==="failed"){
             clearInterval(poll);
             f.className="bad";b.className="bad";b.textContent="STOP";
             s.className="bad";s.textContent=k.err||"stopped";
+            /* On failure show the console's own last answer and the log
+               tail on the console's screen - no devtools on a PS4. */
+            var last=(k.steps&&k.steps.length)?k.steps[k.steps.length-1]:null;
+            var dt="";
+            if(last&&last.res!=null)dt+="console answer:\n"+last.res+"\n\n";
+            if(k.tail&&k.tail.length)dt+="log tail:\n"+k.tail.join("\n");
+            showDiag(dt);
           }
         });
       },1000);
