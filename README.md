@@ -72,27 +72,37 @@ progress it only shows `new build ... ready - UPDATE after this run`.
 
 ### Publishing under a different GitHub account
 
-The site is plain files, so moving it is a new repo + Pages, no code change:
+The site is plain files, so moving it is a new repo + Pages, no code change.
+This checkout is already set up for **`azmoe/1404hen`**:
 
-    # 1. create the repo on the other account and push the same branch
+    origin  https://github.com/azmoe/1404hen.git       (Pages: main / /)
+    old     https://github.com/aungxinmoe/1404hen.git  (previous account)
+    page    https://azmoe.github.io/1404hen/
+
+Pushing works without switching the global `gh` login: this repo has a local
+credential helper that answers with `gh auth token -u azmoe` (it resets the
+inherited helper list first, so the osxkeychain entry for the other account
+is not used):
+
+    git config --local --add credential.https://github.com.helper ""
+    git config --local --add credential.https://github.com.helper \
+      '!f() { if [ "$1" = "get" ]; then echo username=azmoe; echo "password=$(/opt/homebrew/bin/gh auth token -u azmoe 2>/dev/null)"; fi; }; f'
+
+Doing it from scratch on any other account:
+
     GH_TOKEN=$(gh auth token -u <other-account>) gh repo create <other-account>/1404hen --public
     git remote add alt https://github.com/<other-account>/1404hen.git
     git push alt main
-
-    # 2. turn on Pages (Deploy from a branch: main / /)
     GH_TOKEN=$(gh auth token -u <other-account>) gh api --method POST \
       repos/<other-account>/1404hen/pages -f build_type=legacy \
       -f 'source[branch]=main' -f 'source[path]=/'
 
-    # 3. the page is then at https://<other-account>.github.io/1404hen/
-
-`gh auth login` (or `gh auth switch`) selects the account; `git remote set-url
-origin https://github.com/<other-account>/1404hen.git` makes the new account
-the default for future pushes. GitHub's web UI can also **Transfer** the repo
-(Settings -> General -> Transfer ownership) which keeps the commit history
-and Pages settings, but the Pages URL changes to the new owner either way -
-only the `<user>.github.io` part changes. Nothing in the page hard-codes the
-owner: every path is relative, so it works under any `<user>.github.io/<repo>/`.
+The page is then at `https://<other-account>.github.io/1404hen/`. GitHub's
+web UI can also **Transfer** the repo (Settings -> General -> Transfer
+ownership), which keeps the history and Pages settings, but the
+`<user>.github.io` part of the URL changes either way. Nothing in the page
+hard-codes the owner: every path is relative, so it works under any
+`<user>.github.io/<repo>/`.
 
 ### Local preview without Python
 
