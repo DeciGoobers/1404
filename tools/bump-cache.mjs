@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /* tools/bump-cache.mjs - regenerate the web-cache metadata. Node only.
  *
- *   1. Re-hashes every cached file (sha256) and rewrites cache.appcache
- *      (the AppCache manifest old PS4 WebKit reads; its bytes change
- *      whenever any listed file changes, which is what makes the console
- *      re-download the new copy).
- *   2. Rewrites the cache version line in sw.js from the same hashes, so
+ *   1. Computes a build id from the contents of every cached file.
+ *   2. Stamps that id into index.html / h.html (`var BUILD = "..."`) so the
+ *      page itself shows which copy the console is running.
+ *   3. Re-hashes every cached file (sha256, after stamping) and rewrites
+ *      cache.appcache - the AppCache manifest old PS4 WebKit reads; its
+ *      bytes change whenever any listed file changes, which is what makes
+ *      the console re-download the new copy.
+ *   4. Rewrites the cache version line in sw.js from the same build id, so
  *      the service worker replaces its Cache Storage on the next visit.
  *
+ * The build id hashes the pages with the BUILD line normalised, so running
+ * the script twice is a no-op (no circular hash).
+ *
  * Usage:  node tools/bump-cache.mjs
- * CI runs this before every deploy, so the deployed manifest is always in
- * sync with the deployed files.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -40,9 +44,55 @@ const APP_FILES = [
   "stages/02_hen_def.js",
   "fw14_patch_kexec_1404.js",
 ];
+const PAGES = ["index.html", "h.html"];
+const BUILD_RE = /^([ \t]*)var BUILD\s*=\s*"[^"]*";[ \t]*\/\/ @bump-build$/m;
+const SW_VERSION_RE = /^var VERSION = "[^"]*"; \/\/ @bump-version$/m;
 
-function sha256(buf) {
-  return createHash("sha256").update(buf).digest("hex");
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+function read(rel) {
+  return readFileSync(join(ROOT, rel));
+}
+
+/* ---- sanity: markers must exist -------------------------------------- */
+for (const page of PAGES) {
+  const txt = read(page).toString("utf8");
+  if (!BUILD_RE.test(txt)) {
+    console.error(page + ": BUILD line with // @bump-build marker not found");
+    process.exit(1);
+  }
+}
+const swPath = join(ROOT, "sw.js");
+const swOld = readFileSync(swPath, "utf8");
+if (!SW_VERSION_RE.test(swOld)) {
+  console.error("sw.js: version line with // @bump-version marker not found");
+  process.exit(1);
+}
+
+/* ---- build id from normalised contents ------------------------------- */
+let digestAll = "";
+for (const rel of APP_FILES) {
+  if (!existsSync(join(ROOT, rel))) {
+    console.error("MISSING file listed in APP_FILES: " + rel);
+    process.exit(1);
+  }
+  let buf = read(rel);
+  if (PAGES.includes(rel)) {
+    const norm = buf.toString("utf8")
+      .replace(BUILD_RE, '$1var BUILD = "__BUILD__"; // @bump-build');
+    buf = Buffer.from(norm, "utf8");
+  }
+  digestAll += rel + ":" + sha256(buf) + "\n";
+}
+const buildId = "fw1404-" + sha256(digestAll).slice(0, 12);
+
+/* ---- stamp the pages -------------------------------------------------- */
+for (const page of PAGES) {
+  const p = join(ROOT, page);
+  const txt = readFileSync(p, "utf8");
+  const next = txt.replace(BUILD_RE, '$1var BUILD = "' + buildId + '"; // @bump-build');
+  if (next !== txt) writeFileSync(p, next, "utf8");
 }
 
 /* ---- read previous manifest to report what changed ------------------- */
@@ -55,29 +105,8 @@ if (existsSync(appcachePath)) {
   }
 }
 
-/* ---- hash current files ---------------------------------------------- */
-const rows = [];
-const missing = [];
-let digestAll = "";
-for (const rel of APP_FILES) {
-  const fp = join(ROOT, rel.split("/").join("/"));
-  if (!existsSync(fp)) {
-    missing.push(rel);
-    continue;
-  }
-  const h = sha256(readFileSync(fp));
-  rows.push([rel, h]);
-  digestAll += rel + ":" + h + "\n";
-}
-if (missing.length) {
-  console.error("MISSING files listed in APP_FILES:");
-  for (const rel of missing) console.error("  " + rel);
-  process.exit(1);
-}
-
-const buildId = "fw1404-" + sha256(digestAll).slice(0, 12);
-
-/* ---- rewrite cache.appcache ------------------------------------------ */
+/* ---- hash the final files and rewrite cache.appcache ------------------ */
+const rows = APP_FILES.map((rel) => [rel, sha256(read(rel))]);
 const lines = [
   "CACHE MANIFEST",
   "# build " + buildId,
@@ -93,15 +122,8 @@ const prevAppcache = existsSync(appcachePath) ? readFileSync(appcachePath, "utf8
 if (nextAppcache !== prevAppcache) writeFileSync(appcachePath, nextAppcache, "utf8");
 
 /* ---- rewrite sw.js version line -------------------------------------- */
-const swPath = join(ROOT, "sw.js");
-let sw = readFileSync(swPath, "utf8");
-const versionRe = /^var VERSION = "[^"]*"; \/\/ @bump-version$/m;
-if (!versionRe.test(sw)) {
-  console.error("sw.js: version line with // @bump-version marker not found");
-  process.exit(1);
-}
-const nextSw = sw.replace(versionRe, 'var VERSION = "' + buildId + '"; // @bump-version');
-if (nextSw !== sw) writeFileSync(swPath, nextSw, "utf8");
+const nextSw = swOld.replace(SW_VERSION_RE, 'var VERSION = "' + buildId + '"; // @bump-version');
+if (nextSw !== swOld) writeFileSync(swPath, nextSw, "utf8");
 
 /* ---- report ----------------------------------------------------------- */
 let changed = 0, same = 0;
@@ -120,6 +142,6 @@ for (const rel of oldHashes.keys()) {
   if (!APP_FILES.includes(rel)) console.log("  DROPPED  " + rel);
 }
 console.log("  " + rows.length + " files, " + changed + " changed, " + same + " unchanged");
-console.log("  build " + buildId + " -> cache.appcache, sw.js");
+console.log("  build " + buildId + " -> cache.appcache, sw.js, index.html, h.html");
 console.log("  On a PS4 holding an old AppCache copy: reload the page once the");
 console.log("  manifest has propagated (GitHub Pages caches for up to ~10 min).");

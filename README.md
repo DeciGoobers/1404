@@ -33,6 +33,19 @@ After editing any cached file run `node tools/bump-cache.mjs` before pushing
 so the console/browser picks up the new copy. GitHub Pages itself caches for
 up to ~10 minutes, so allow that after a push.
 
+### Checking which build the console is running
+
+The bottom of the page shows `build fw1404-<hash>`, stamped by
+`tools/bump-cache.mjs` into `index.html` / `h.html`. After a deploy the label
+changes; if the PS4 still shows the old label (or the old error text), it is
+running a cached copy.
+
+On PS4 WebKit the page listens to `window.applicationCache` events
+(`checking` / `downloading` / `progress` / `updateready` / `noupdate`). When
+a new manifest has been downloaded it calls `swapCache()` and reloads itself -
+only while no run is in progress. That is the same flow WebKitty uses on its
+caching page. `noupdate` shows `cache up to date` next to the build label.
+
 ### Local preview without Python
 
     node tools/serve.mjs            # then open http://127.0.0.1:1992/index.html
