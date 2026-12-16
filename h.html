@@ -35,10 +35,14 @@
     -webkit-user-select:text;user-select:text;direction:ltr}
   #buildmsg{margin-top:12px;min-height:16px;color:#55636f;
     font:11px/1.5 Consolas,monospace;text-align:center;direction:ltr}
+  #updbtn{display:block;margin:8px auto 0;padding:8px 16px;border:1px solid #39454f;
+    border-radius:8px;background:#101a20;color:#8fa3b3;
+    font:12px/1.2 Consolas,monospace;letter-spacing:1px}
+  #updbtn:focus{outline:2px solid #65e6b3}
 </style>
 </head>
 <body>
-<script src="./host.js"></script>
+<script src="./host.js?v=fw1404-988e53931c1e"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <h1>FW 14.04</h1>
@@ -47,6 +51,7 @@
   <div id="gostat"></div>
   <pre id="diag"></pre>
   <div id="buildmsg"></div>
+  <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
 </main>
 
 <script>
@@ -161,54 +166,114 @@
 </script>
 
 <script>
-/* BUILD + AppCache update (WebKitty-style swapCache flow).
-   BUILD is rewritten by tools/bump-cache.mjs on every deploy, so the line
-   at the bottom of the screen tells you which page the console is running.
-   On PS4 WebKit, applicationCache events drive a manifest check on load;
-   when a newer cache is downloaded it is swapped in and the page reloads
-   by itself (only while no run is in progress). */
+/* BUILD + cache update (WebKitty-style swapCache flow + manual UPDATE).
+   BUILD is rewritten by tools/bump-cache.mjs on every deploy, together with
+   the ?v= query on host.js and chain_afunix.js (and the matching entries in
+   cache.appcache), so the line at the bottom of the screen tells you which
+   copy the console is running.
+   The manifest keeps the fixed URL cache.appcache: the console checks it on
+   every visit, sees the new sha256 lines, re-downloads the listed files and
+   fires updateready -> swapCache + reload (below). UPDATE / CLEAR CACHE is
+   the manual override: it drops local caches and navigates with ?fresh=, a
+   URL AppCache has no entry for, so the browser fetches a new page straight
+   from the network. */
 (function(){
-  var BUILD = "fw1404-3b45bfbb0c05"; // @bump-build
+  var BUILD = "fw1404-988e53931c1e"; // @bump-build
   var el=document.getElementById("buildmsg");
+  var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
   function show(extra){ if(el)el.textContent=extra?base+"  |  "+extra:base; }
   show("");
   window.__BUILD=BUILD;
-  var ac=window.applicationCache;
-  if(!ac||!ac.addEventListener)return;
-  function pct(e){
-    return (e&&e.lengthComputable&&e.total)?(" "+Math.round(e.loaded/e.total*100)+"%"):"";
-  }
   function runInProgress(){
     var b=document.getElementById("gobtn");
     if(!b)return false;
     var t=b.textContent;
     return b.disabled&&t!=="WAIT"&&t!=="JB";
   }
-  ac.addEventListener("checking",function(){ show("checking cache..."); });
-  ac.addEventListener("downloading",function(){ show("downloading update..."); });
-  ac.addEventListener("progress",function(e){ show("caching update"+pct(e)); });
-  ac.addEventListener("noupdate",function(){ show("cache up to date"); });
-  ac.addEventListener("cached",function(){ show("cached"); });
-  ac.addEventListener("updateready",function(){
-    try{ ac.swapCache(); }catch(e){}
-    if(!runInProgress()){
-      show("update cached - reloading...");
-      setTimeout(function(){ location.reload(); },900);
-    }else{
-      show("update cached - reload after this run");
+  function freshNav(msg){
+    show(msg||"reloading fresh...");
+    setTimeout(function(){
+      location.replace(location.pathname+"?fresh="+(+new Date()));
+    },350);
+  }
+  function hardUpdate(){
+    show("clearing local cache...");
+    try{ if(window.applicationCache){ try{ window.applicationCache.update(); }catch(e){} } }catch(e){}
+    try{
+      if(window.caches&&caches.keys){
+        caches.keys().then(function(ks){
+          for(var i=0;i<ks.length;i++){
+            if(ks[i].indexOf("fw1404-")===0){ try{ caches.delete(ks[i]); }catch(e){} }
+          }
+        })["catch"](function(){});
+      }
+    }catch(e){}
+    try{
+      if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
+        navigator.serviceWorker.getRegistrations().then(function(rs){
+          for(var i=0;i<rs.length;i++){ try{ rs[i].unregister(); }catch(e){} }
+        })["catch"](function(){});
+      }
+    }catch(e){}
+    freshNav("clearing local cache...");
+  }
+  if(ub)ub.onclick=function(){ hardUpdate(); };
+
+  var ac=window.applicationCache;
+  if(ac&&ac.addEventListener){
+    function pct(e){
+      return (e&&e.lengthComputable&&e.total)?(" "+Math.round(e.loaded/e.total*100)+"%"):"";
     }
-  });
-  ac.addEventListener("obsolete",function(){ show("cache obsolete"); });
-  ac.addEventListener("error",function(){ show(""); });
-  try{ ac.update(); }catch(e){}
+    ac.addEventListener("checking",function(){ show("checking cache..."); });
+    ac.addEventListener("downloading",function(){ show("downloading update..."); });
+    ac.addEventListener("progress",function(e){ show("caching update"+pct(e)); });
+    ac.addEventListener("noupdate",function(){ show("cache up to date"); });
+    ac.addEventListener("cached",function(){ show("cached"); });
+    ac.addEventListener("updateready",function(){
+      try{ ac.swapCache(); }catch(e){}
+      if(!runInProgress()){
+        show("update cached - reloading...");
+        setTimeout(function(){ location.reload(); },900);
+      }else{
+        show("update cached - reload after this run");
+      }
+    });
+    ac.addEventListener("obsolete",function(){ show("cache obsolete"); });
+    ac.addEventListener("error",function(){ show(""); });
+    try{ ac.update(); }catch(e){}
+  }
+
+  /* Ask the server for the current manifest with a cache-busting query
+     (neither HTTP cache nor AppCache answers that URL) and compare its
+     build id with this page's BUILD. Newer -> navigate fresh once. */
+  function checkUpdate(){
+    try{
+      var x=new XMLHttpRequest();
+      x.open("GET","cache.appcache?t="+(+new Date()),true);
+      x.onreadystatechange=function(){
+        if(x.readyState!==4||x.status!==200)return;
+        var m=/# build (\S+)/.exec(x.responseText);
+        if(!m)return;
+        if(m[1]===BUILD){ if(!ac)show("up to date"); return; }
+        if(runInProgress()){ show("new build "+m[1]+" ready - UPDATE after this run"); return; }
+        var last=0;
+        try{ last=+(sessionStorage.getItem("fw1404_fresh")||0); }catch(e){}
+        if(last&&(Date.now()-last)<15000){ show("new build "+m[1]+" - press UPDATE"); return; }
+        try{ sessionStorage.setItem("fw1404_fresh",""+Date.now()); }catch(e){}
+        freshNav("new build "+m[1]+" - updating...");
+      };
+      x.send(null);
+    }catch(e){}
+  }
+  setTimeout(checkUpdate, 800);
 })();
 </script>
 
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-jb2";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-988e53931c1e";document.body.appendChild(m);
 })();
 </script>
 <script>

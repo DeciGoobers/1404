@@ -91,7 +91,7 @@ server.listen(PORT, HOST, () => {
   console.log("  FW 14.04 static preview (no Python, no virtual routes - host.js does that in-page)");
   console.log("    this PC : http://127.0.0.1:" + PORT + "/index.html");
   console.log("    PS4/LAN : http://" + lanIp() + ":" + PORT + "/index.html");
-  console.log("    self-test: http://127.0.0.1:" + PORT + "/tools/selftest.html");
+  console.log("    self-test: http://127.0.0.1:" + PORT + "/selftest.html");
   console.log("  Ctrl+C to stop");
   console.log("");
 });

@@ -80,8 +80,8 @@ and `blockpool_create` (`82628050`), not assumed.
 
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
-| `index.html` / `h.html` | 6335 | `a79263119d6e8736` | new; ES5 only; loads `host.js`, `manifest="cache.appcache"`, registers `sw.js` on https |
-| `host.js` | 20957 | `d122441d28fb2c4e` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
+| `index.html` / `h.html` | 12348 | `14c6d50a281d0a99` | new; ES5 only; loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https, shows `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button |
+| `host.js` | 21865 | `ce69636a6c8654db` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |

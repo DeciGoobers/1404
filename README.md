@@ -38,13 +38,61 @@ up to ~10 minutes, so allow that after a push.
 The bottom of the page shows `build fw1404-<hash>`, stamped by
 `tools/bump-cache.mjs` into `index.html` / `h.html`. After a deploy the label
 changes; if the PS4 still shows the old label (or the old error text), it is
-running a cached copy.
+running a cached copy. The same build id is also stamped into the script URLs
+(`host.js?v=fw1404-<hash>`, `chain_afunix.js?v=fw1404-<hash>`) and the
+manifest lists those exact URLs, so a fresh page can never pair a new
+`index.html` with an old `host.js`, and both files are still AppCache-cached.
 
 On PS4 WebKit the page listens to `window.applicationCache` events
 (`checking` / `downloading` / `progress` / `updateready` / `noupdate`). When
 a new manifest has been downloaded it calls `swapCache()` and reloads itself -
 only while no run is in progress. That is the same flow WebKitty uses on its
 caching page. `noupdate` shows `cache up to date` next to the build label.
+
+### UPDATE / CLEAR CACHE button (manual override)
+
+The button under the build label does what WebKitty's cache button does, and
+also drops the local cache:
+
+1. `applicationCache.update()` - asks for the manifest again.
+2. Deletes every `fw1404-*` Cache Storage bucket and unregisters the service
+   worker (modern browsers; no-op on PS4).
+3. Navigates to `index.html?fresh=<timestamp>`. That URL is not listed in
+   `cache.appcache`, so AppCache cannot answer it - the page comes straight
+   from the network, and the new page then re-checks the manifest and caches
+   the new build.
+
+Independently of the button, 0.8 s after load the page fetches
+`cache.appcache?t=<timestamp>` (a URL neither HTTP cache nor AppCache holds)
+and compares its `# build` line with `BUILD`. If the server has a newer build
+and no run is in progress, the page navigates to `?fresh=` once by itself
+(`new build fw1404-... - updating...`); a 15 s `sessionStorage` guard stops it
+from looping if the server is still serving the old manifest. If a run is in
+progress it only shows `new build ... ready - UPDATE after this run`.
+
+### Publishing under a different GitHub account
+
+The site is plain files, so moving it is a new repo + Pages, no code change:
+
+    # 1. create the repo on the other account and push the same branch
+    GH_TOKEN=$(gh auth token -u <other-account>) gh repo create <other-account>/1404hen --public
+    git remote add alt https://github.com/<other-account>/1404hen.git
+    git push alt main
+
+    # 2. turn on Pages (Deploy from a branch: main / /)
+    GH_TOKEN=$(gh auth token -u <other-account>) gh api --method POST \
+      repos/<other-account>/1404hen/pages -f build_type=legacy \
+      -f 'source[branch]=main' -f 'source[path]=/'
+
+    # 3. the page is then at https://<other-account>.github.io/1404hen/
+
+`gh auth login` (or `gh auth switch`) selects the account; `git remote set-url
+origin https://github.com/<other-account>/1404hen.git` makes the new account
+the default for future pushes. GitHub's web UI can also **Transfer** the repo
+(Settings -> General -> Transfer ownership) which keeps the commit history
+and Pages settings, but the Pages URL changes to the new owner either way -
+only the `<user>.github.io` part changes. Nothing in the page hard-codes the
+owner: every path is relative, so it works under any `<user>.github.io/<repo>/`.
 
 ### Local preview without Python
 
