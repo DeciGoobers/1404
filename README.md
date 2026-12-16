@@ -70,39 +70,58 @@ and no run is in progress, the page navigates to `?fresh=` once by itself
 from looping if the server is still serving the old manifest. If a run is in
 progress it only shows `new build ... ready - UPDATE after this run`.
 
-### Publishing under a different GitHub account
+### Fork of upstream: saudid0s/1404hen -> azmoe/1404hen
 
-The site is plain files, so moving it is a new repo + Pages, no code change.
-This checkout is already set up for **`azmoe/1404hen`**:
+`azmoe/1404hen` is a real GitHub **fork** of the original project
+`saudid0s/1404hen`. Its `main` is upstream `52752eb Initial public release`
+plus the commits below, all authored as `azmoe`:
 
-    origin  https://github.com/azmoe/1404hen.git       (Pages: main / /)
-    old     https://github.com/aungxinmoe/1404hen.git  (previous account)
-    page    https://azmoe.github.io/1404hen/
+    Static GitHub Pages build: in-page host.js runner + web cache (sw.js, cache.appcache), no Python needed
+    Trigger Pages build (branch source)
+    Deploy via Pages branch source; drop Actions workflow (billing-locked); docs
+    Ignore .workbuddy-ai project data
+    Fix step 2 safe-exit gate to "safe":true (hardware gate); show console answer + log tail on failure
+    Show build stamp on page + AppCache update flow (swapCache auto-reload); idempotent bump-cache
+    Add UPDATE / CLEAR CACHE button, auto fresh-nav on new manifest, stamp script URLs (?v=build) + manifest entries; fix bump-cache
+    README: document azmoe/1404hen deploy, repo-local azmoe credential helper, UPDATE button flow
+
+    origin    https://github.com/azmoe/1404hen.git       (fork; Pages: main / /)
+    upstream  https://github.com/saudid0s/1404hen.git    (original, read-only)
+    old       https://github.com/aungxinmoe/1404hen.git  (first standalone copy, not a fork)
+    page      https://azmoe.github.io/1404hen/
 
 Pushing works without switching the global `gh` login: this repo has a local
 credential helper that answers with `gh auth token -u azmoe` (it resets the
 inherited helper list first, so the osxkeychain entry for the other account
-is not used):
+is not used). `user.name` / `user.email` are set locally to `azmoe` /
+`63962249+azmoe@users.noreply.github.com`, so new commits are authored as
+azmoe:
 
     git config --local --add credential.https://github.com.helper ""
     git config --local --add credential.https://github.com.helper \
       '!f() { if [ "$1" = "get" ]; then echo username=azmoe; echo "password=$(/opt/homebrew/bin/gh auth token -u azmoe 2>/dev/null)"; fi; }; f'
+    git config --local user.name azmoe
+    git config --local user.email 63962249+azmoe@users.noreply.github.com
 
-Doing it from scratch on any other account:
+Pull upstream changes and keep our work on top:
 
-    GH_TOKEN=$(gh auth token -u <other-account>) gh repo create <other-account>/1404hen --public
-    git remote add alt https://github.com/<other-account>/1404hen.git
-    git push alt main
-    GH_TOKEN=$(gh auth token -u <other-account>) gh api --method POST \
-      repos/<other-account>/1404hen/pages -f build_type=legacy \
-      -f 'source[branch]=main' -f 'source[path]=/'
+    git fetch upstream
+    git rebase upstream/main          # our commits stay above upstream; fix conflicts if it touched the same lines
+    node tools/bump-cache.mjs         # new build id + cache.appcache + sw.js
+    git push --force-with-lease origin main
 
-The page is then at `https://<other-account>.github.io/1404hen/`. GitHub's
-web UI can also **Transfer** the repo (Settings -> General -> Transfer
-ownership), which keeps the history and Pages settings, but the
-`<user>.github.io` part of the URL changes either way. Nothing in the page
-hard-codes the owner: every path is relative, so it works under any
-`<user>.github.io/<repo>/`.
+How the fork was made (for reference):
+
+    GH_TOKEN=$(gh auth token -u azmoe) gh api --method POST repos/saudid0s/1404hen/forks \
+      -f name=1404hen -F default_branch_only=true
+    git remote add upstream https://github.com/saudid0s/1404hen.git && git fetch upstream
+    git rebase --onto upstream/main --root -X theirs main     # replay our snapshot + commits on upstream
+    git push origin main
+    GH_TOKEN=$(gh auth token -u azmoe) gh api --method POST repos/azmoe/1404hen/pages \
+      -f build_type=legacy -f 'source[branch]=main' -f 'source[path]=/'
+
+Nothing in the page hard-codes the owner: every path is relative, so it works
+under any `<user>.github.io/<repo>/`.
 
 ### Local preview without Python
 
