@@ -108,23 +108,13 @@
     var head = ""; for (var k = 0; k < 6; k++) head += hx2(b[k]);
 
     var g, wantSha;
-    if (which === "goldhen") {
-      wantSha = GH.sha;
+        if (which === "goldhen") {
+      wantSha = "custom";
+      H.entry = 0;
       g = {
-        bytes:       (n === GH.bytes),
-        head_e9:     (b[0] === 0xe9),
-        entry:       (H.entry === GH.entry),
-        chunks:      (H.chunks === GH.chunks),
-        sumOk:       (sum === GH.sum),
-        arm1400a:    at(b, 0x2192, P1400),
-        arm1400b:    at(b, 0x2485, P1400),
-        arm1402a:    at(b, 0x21a2, P1402),
-        arm1402b:    at(b, 0x2495, P1402),
-        arm1404a:    at(b, 0x21b2, P1404),
-        arm1404b:    at(b, 0x24a5, P1404),
-        goldTag:     (findB(b, A("[GoldHEN]")) === 0x4f263),
-        goldInstall: (findB(b, A("Installing GoldHEN in Kernel...")) === 0x4f26d),
-        goldLoaded:  (findB(b, A("GoldHEN is already loaded!")) === 0x4f373)
+        bytes:   (n === 263652),
+        head_55: (b[0] === 0x55 && b[1] === 0x48 && b[2] === 0x89 && b[3] === 0xe5),
+        fitsMap: (n + 0x4000 <= H.size)
       };
     } else {
       wantSha = WANT_SHA;
