@@ -80,21 +80,24 @@ and `blockpool_create` (`82628050`), not assumed.
 
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
-| `index.html` / `h.html` | 12348 | `14c6d50a281d0a99` | new; ES5 only; loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https, shows `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button |
+| `index.html` / `h.html` | 13221 | `099d053c90ad70c6` | new; ES5 only; loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https, payload selector (GoldHEN v2.4b19 default / HEN 2.2.0), shows `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button |
 | `host.js` | 21865 | `ce69636a6c8654db` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |
 | `rpc_worker.js` | 6534 | `b3b0e3ee54284764` | verbatim |
 | `stages/01_fire_bh.js` | 236374 | `5c4dd0da8bebb05a` | fire BH, as it ran |
-| `stages/02_hen_def.js` | 12519 | `672be0be205c0df7` | the H4 loader, as it ran |
+| `stages/02_hen_def.js` | 15253 | `c74226faf4ed38f7` | the H4 loader with two measured allowlists: GoldHEN v2.4b19 (default) and the HEN 2.2.0 blob |
 | `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob |
+| `patches/goldhen_1404.bin` | 324984 | `7d5985ae6ffd22d6` | GoldHEN v2.4b19 `goldhen.bin` by SiSTRo, verbatim; 14.04 dispatch arms at 0x21b2 / 0x24a5 |
 | `serve_1404.py` | 31921 | `0ed6d86c20645613` | `serve_zrm.py` + `/jb` + `/jbstat` |
 
-The page and the server were edited after this table was first written; the
-rows above were re-measured on 2026-12-16. `chain_afunix.js`, `core.js`,
-`mem.js`, `int64.js`, `rpc_worker.js`, both stages and the HEN blob are
-byte-identical to the hashes above (they are also listed in `cache.appcache`).
+The page, the loader and the server were edited after this table was first
+written; the rows above were re-measured on 2026-12-16. `chain_afunix.js`,
+`core.js`, `mem.js`, `int64.js`, `rpc_worker.js`, `stages/01_fire_bh.js`, the
+HEN blob and the GoldHEN blob are byte-identical to the hashes above (they
+are also listed in `cache.appcache`). Only `stages/02_hen_def.js` changed:
+it now carries the GoldHEN profile next to the original HEN one.
 
 The blob's full sha256 is
 `15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe`, and
@@ -113,6 +116,9 @@ The blob's full sha256 is
   settings are left as they are.
 - The run leaks DMEM blocks and some VA until reboot. Harmless in a HEN
   session.
+- The GoldHEN v2.4b19 payload profile (stages/02_hen_def.js, default in the
+  page selector) is measured offline only - it has not been launched on
+  hardware yet. The HEN 2.2.0 profile is the one the 2026-12-05 session used.
 
 ## What is NOT claimed here
 

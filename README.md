@@ -70,6 +70,42 @@ and no run is in progress, the page navigates to `?fresh=` once by itself
 from looping if the server is still serving the old manifest. If a run is in
 progress it only shows `new build ... ready - UPDATE after this run`.
 
+### Payloads: GoldHEN v2.4b19 (default) and HEN 2.2.0
+
+Steps 3-7 load one flat .bin payload into RWX memory and run it as a thread
+(H4). Two payloads are in `patches/`, and the page has a **PAYLOAD** selector
+above the button:
+
+| choice | file | bytes | entry | chunks | sha256 |
+|--------|------|-------|-------|--------|--------|
+| **GoldHEN v2.4b19** (default) | `patches/goldhen_1404.bin` | 324,984 | `0x16ab` | 5 | `7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870` |
+| HEN 2.2.0 (proven path) | `patches/hen_1404_v2.bin` | 574,464 | `0x5990` | 9 | `15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe` |
+
+The selector only sets `window.__H4_PAYLOAD` (`"goldhen"` or `"hen"`); it is
+locked once JB is pressed. `H4.load()` in `stages/02_hen_def.js` reads it and
+checks the chosen file against its own measured allowlist - 14 gates for
+GoldHEN, the original 16 for HEN 2.2.0. Nothing is mapped unless every gate
+passes; a wrong file stops at step 4 and the failed gate names appear under
+`console answer:`. Cross combinations fail on purpose (tested offline:
+goldhen file + goldhen profile passes, hen file + hen profile passes, each
+with the other profile fails).
+
+GoldHEN 14.04 evidence, measured offline on `goldhen.bin` v2.4b19:
+changelog line "Added support for 6.00, 6.02, 6.20, 6.50, 6.51, 6.70 and
+14.04"; two firmware-dispatch blocks carry the 14.04 arm
+`66 81 fe 7c 05 75 09 31 c0` (cmp si,0x57c; jne; xor eax,eax; call) at
+`0x21b2` and `0x24a5`, right after their 1400 (0x578) and 1402 (0x57a)
+siblings; tags `[GoldHEN]` @0x4f263, `Installing GoldHEN in Kernel...`
+@0x4f26d, `GoldHEN is already loaded!` @0x4f373; additive sum 0x026387a2.
+
+**Not yet run on hardware through this host.** Steps 1-2 (kernel chain, safe
+exit) and H4.map / check / go are unchanged, so the only new variable is the
+payload itself. If a GoldHEN press stops or the console misbehaves: cold
+boot, reload the page, pick **HEN 2.2.0** and press once - the previously
+working path is still there. GoldHEN is by SiSTRo (https://github.com/GoldHEN/),
+redistributed verbatim with its notice in `patches/GOLDHEN-NOTICE.txt` and
+`patches/GOLDHEN-LICENSES.txt`.
+
 ### Fork of upstream: saudid0s/1404hen -> azmoe/1404hen
 
 `azmoe/1404hen` is a real GitHub **fork** of the original project

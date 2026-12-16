@@ -39,13 +39,23 @@
     border-radius:8px;background:#101a20;color:#8fa3b3;
     font:12px/1.2 Consolas,monospace;letter-spacing:1px}
   #updbtn:focus{outline:2px solid #65e6b3}
+  #paysel{margin:0 0 14px}
+  #payloadsel{padding:7px 12px;border:1px solid #39454f;border-radius:8px;
+    background:#101a20;color:#8fa3b3;font:12px/1.2 Consolas,monospace;
+    letter-spacing:1px;direction:ltr}
+  #payloadsel:focus{outline:2px solid #65e6b3}
+  #payloadsel[disabled]{color:#55636f;border-color:#27323b}
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-988e53931c1e"></script>
+<script src="./host.js?v=fw1404-b6c281aea29a"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <h1>FW 14.04</h1>
+  <div id="paysel"><select id="payloadsel" title="payload loaded at step 4">
+    <option value="goldhen">PAYLOAD: GoldHEN v2.4b19</option>
+    <option value="hen">PAYLOAD: HEN 2.2.0</option>
+  </select></div>
   <button id="gobtn" disabled>WAIT</button>
   <div id="rail"><div id="fill"></div></div>
   <div id="gostat"></div>
@@ -86,6 +96,11 @@
   var b=document.getElementById("gobtn"),s=document.getElementById("gostat"),
       f=document.getElementById("fill"),d=document.getElementById("diag"),
       armed=false,pressed=false;
+  /* Payload chosen before the press; H4.load() (stages/02_hen_def.js) reads
+     window.__H4_PAYLOAD at step 4. Default is GoldHEN v2.4b19. */
+  var psel=document.getElementById("payloadsel");
+  function syncPayload(){ if(psel) window.__H4_PAYLOAD=psel.value; }
+  if(psel){ psel.onchange=syncPayload; syncPayload(); }
   function hideDiag(){ d.style.display="none"; d.textContent=""; }
   function showDiag(t){
     if(!t)return;
@@ -124,7 +139,7 @@
 
   b.onclick=function(){
     if(b.disabled||pressed)return;
-    pressed=true;b.disabled=true;b.textContent="RUN";
+    pressed=true;b.disabled=true;if(psel)psel.disabled=true;b.textContent="RUN";
     s.className="";s.textContent="";hideDiag();
     get("/jb",function(st,j){
       if(!j||!j.ok){
@@ -178,7 +193,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-988e53931c1e"; // @bump-build
+  var BUILD = "fw1404-b6c281aea29a"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -273,7 +288,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-988e53931c1e";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-b6c281aea29a";document.body.appendChild(m);
 })();
 </script>
 <script>
