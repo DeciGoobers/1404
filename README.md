@@ -14,9 +14,10 @@ routes - the requests just never leave the browser.
 
     https://<user>.github.io/1404hen/
 
-1. Push to `main`. `.github/workflows/pages.yml` re-hashes the cache
-   manifests (`node tools/bump-cache.mjs`) and deploys the directory to
-   GitHub Pages (`.nojekyll` keeps it raw).
+1. The repo is served with GitHub Pages **Deploy from a branch: `main` / `/`**
+   (`.nojekyll` keeps it raw, no Jekyll). Before every push run
+   `node tools/bump-cache.mjs` so `cache.appcache` and `sw.js` carry the
+   hashes of the files being pushed; pushing triggers the Pages rebuild.
 2. On the PS4 browser open the Pages URL. Wait for the button to say **JB**
    (that means the console's REPL is polling `/cmd`), then press it.
 3. Watch `RUN n/7`, then `DONE`. A failed gate shows `STOP` and the reason.
@@ -28,9 +29,9 @@ routes - the requests just never leave the browser.
 | AppCache manifest (`<html manifest="cache.appcache">`) | `cache.appcache` | old PS4 WebKit, which has no service workers; every listed file carries its sha256 so the manifest bytes change whenever a file does |
 | Service Worker + Cache Storage | `sw.js` | modern browsers over https; precaches every runtime file, cache-first with `ignoreSearch` for `?v=` imports, network-first for navigations, old `fw1404-*` caches deleted on activate |
 
-After editing any cached file run `node tools/bump-cache.mjs` (CI does this on
-every deploy) so the console/browser picks up the new copy. GitHub Pages
-itself caches for up to ~10 minutes, so allow that after a push.
+After editing any cached file run `node tools/bump-cache.mjs` before pushing
+so the console/browser picks up the new copy. GitHub Pages itself caches for
+up to ~10 minutes, so allow that after a push.
 
 ### Local preview without Python
 
@@ -105,7 +106,7 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 | `tools/bump-cache.mjs` | Node script: re-hash cached files, rewrite `cache.appcache` + `sw.js` version |
 | `tools/serve.mjs` | Node static preview server (no virtual routes - `host.js` does that) |
 | `selftest.html` | fake-console test of the in-page host (happy path + gate failure) |
-| `.github/workflows/pages.yml` | GitHub Pages deploy workflow (bump cache, upload artifact, deploy) |
+| `.nojekyll` | tells GitHub Pages to serve the directory as-is |
 | `chain_afunix.js`, `core.js`, `mem.js`, `int64.js`, `ps4_offsets.js`, `rpc_worker.js`, `payload.bin` | the bootstrap |
 | `stages/01_fire_bh.js` | step 1 - kernel chain + `.text` patches |
 | `stages/02_hen_def.js` | step 3 - the `H4` loader |
