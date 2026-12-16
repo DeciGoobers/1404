@@ -108,13 +108,14 @@
     var head = ""; for (var k = 0; k < 6; k++) head += hx2(b[k]);
 
     var g, wantSha;
-        if (which === "goldhen") {
+      if (which === "goldhen") {
       wantSha = "custom";
-      H.entry = 0;
+      var isElfMagic = (b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46);
+      if (b[0] !== 0xe9) H.entry = 0;
       g = {
-        bytes:   (n === 263652),
-        head_55: (b[0] === 0x55 && b[1] === 0x48 && b[2] === 0x89 && b[3] === 0xe5),
-        fitsMap: (n + 0x4000 <= H.size)
+        nonEmpty: (n > 0x100),
+        fitsMap:  (n + 0x4000 <= H.size),
+        flatBin:  (!isElfMagic)
       };
     } else {
       wantSha = WANT_SHA;
