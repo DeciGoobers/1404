@@ -1,13 +1,55 @@
 # 1404hen - one-button HEN for PS4 firmware 14.04
 
-Serves one page to the PS4 browser. Press **JB** and the host walks the
+Serves one page to the PS4 browser. Press **JB** and the page walks the
 console through seven gated commands, stopping at the first gate the console's
 own answer fails.
 
+## GitHub Pages + web cache (no Python)
+
+The site is fully static. The Python server is no longer needed: `host.js`
+implements the seven-step runner, the `/cmd` long-poll, `/result`, `/t`,
+`/jb` and `/jbstat` **inside the page** (by wrapping `XMLHttpRequest`), so
+`chain_afunix.js` and the stages are not edited and still talk to the same
+routes - the requests just never leave the browser.
+
+    https://<user>.github.io/1404hen/
+
+1. Push to `main`. `.github/workflows/pages.yml` re-hashes the cache
+   manifests (`node tools/bump-cache.mjs`) and deploys the directory to
+   GitHub Pages (`.nojekyll` keeps it raw).
+2. On the PS4 browser open the Pages URL. Wait for the button to say **JB**
+   (that means the console's REPL is polling `/cmd`), then press it.
+3. Watch `RUN n/7`, then `DONE`. A failed gate shows `STOP` and the reason.
+
+**Web cache** (two layers, both generated from the same sha256 table):
+
+| layer | file | who uses it |
+|-------|------|-------------|
+| AppCache manifest (`<html manifest="cache.appcache">`) | `cache.appcache` | old PS4 WebKit, which has no service workers; every listed file carries its sha256 so the manifest bytes change whenever a file does |
+| Service Worker + Cache Storage | `sw.js` | modern browsers over https; precaches every runtime file, cache-first with `ignoreSearch` for `?v=` imports, network-first for navigations, old `fw1404-*` caches deleted on activate |
+
+After editing any cached file run `node tools/bump-cache.mjs` (CI does this on
+every deploy) so the console/browser picks up the new copy. GitHub Pages
+itself caches for up to ~10 minutes, so allow that after a push.
+
+### Local preview without Python
+
+    node tools/serve.mjs            # then open http://127.0.0.1:1992/index.html
+                                    # self-test: http://127.0.0.1:1992/selftest.html
+
+`tools/serve.mjs` is a plain static server - it deliberately has no `/jb`,
+`/jbstat`, `/cmd`, `/result` or `/t` routes, because `host.js` answers those
+in-page. `selftest.html` drives the in-page host with a fake console (7-step
+happy path, "already done" refusal, forced gate failure at step 2) and is
+what verified the port.
+
+### Legacy: Python host
+
     python serve_1404.py
 
-then open `http://<this-pc>:1992/index.html` on the PS4, wait for the button to
-say **JB**, and press it. That is the whole operating procedure.
+then open `http://<this-pc>:1992/index.html` on the PS4. `serve_1404.py` is
+kept for reference; the page no longer needs it because `host.js` answers the
+same routes first.
 
 ## Requirements
 
@@ -19,8 +61,11 @@ say **JB**, and press it. That is the whole operating procedure.
 
 `chain_afunix.js` is the 14.04 bootstrap, not edited for this project: it
 builds the exploit primitive, then long-polls the host for commands and evals
-them with that primitive in scope. `serve_1404.py` pushes one stage, waits for
-the console's answer, and checks it against a gate before sending the next.
+them with that primitive in scope. The host pushes one stage, waits for the
+console's answer, and checks it against a gate before sending the next.
+
+On GitHub Pages the host is `host.js` (in the page); locally it can also be
+`serve_1404.py`. Both run the same seven stages with the same gates.
 
 | # | step | gate the answer must contain |
 |---|------|------------------------------|
@@ -52,8 +97,15 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 
 | path | what it is |
 |------|------------|
-| `index.html`, `h.html` | the one-button page (same file under two names) |
-| `serve_1404.py` | host: static server, the 7-step `/jb` runner, `/jbstat` progress, a live REPL and transcript |
+| `index.html`, `h.html` | the one-button page (same file under two names); loads `host.js`, registers `sw.js` on https |
+| `host.js` | in-page static host: XHR shim + the 7-step `/jb` runner, `/jbstat`, `/cmd` long-poll, `/result`, `/t` - replaces the Python server on GitHub Pages |
+| `sw.js` | service worker web cache (Cache Storage precache, version bumped by `tools/bump-cache.mjs`) |
+| `cache.appcache` | AppCache manifest for old PS4 WebKit (sha256 per entry, bumped by `tools/bump-cache.mjs`) |
+| `serve_1404.py` | legacy Python host: static server + the same 7-step runner, kept for reference |
+| `tools/bump-cache.mjs` | Node script: re-hash cached files, rewrite `cache.appcache` + `sw.js` version |
+| `tools/serve.mjs` | Node static preview server (no virtual routes - `host.js` does that) |
+| `selftest.html` | fake-console test of the in-page host (happy path + gate failure) |
+| `.github/workflows/pages.yml` | GitHub Pages deploy workflow (bump cache, upload artifact, deploy) |
 | `chain_afunix.js`, `core.js`, `mem.js`, `int64.js`, `ps4_offsets.js`, `rpc_worker.js`, `payload.bin` | the bootstrap |
 | `stages/01_fire_bh.js` | step 1 - kernel chain + `.text` patches |
 | `stages/02_hen_def.js` | step 3 - the `H4` loader |
@@ -76,10 +128,12 @@ hashes the same:
 |------|---------|
 | [README-1404.md](README-1404.md) | how the button works, the seven gates, hashes, operating notes |
 
-## Before you run the server
+## Before you run the Python server
 
 `serve_1404.py` binds `0.0.0.0:1992`, serves this directory, and evals on the
 console whatever is POSTed to `/send`. Run it only on a network you trust.
+With `host.js` in front, the `/jb`, `/jbstat`, `/cmd`, `/result` and `/t`
+routes are answered in-page and never reach the Python server.
 
 ## Credits
 

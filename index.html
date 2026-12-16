@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" manifest="cache.appcache">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -31,6 +31,7 @@
 </style>
 </head>
 <body>
+<script src="./host.js"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <h1>FW 14.04</h1>
@@ -140,6 +141,18 @@
 (function(){
   var m=document.createElement("script");m.type="module";
   m.src="./chain_afunix.js?v=fw1404-jb2";document.body.appendChild(m);
+})();
+</script>
+<script>
+/* Web cache (modern browsers, https only): sw.js precaches every file the
+   chain needs. Old PS4 WebKit has no service workers - it uses the
+   manifest="cache.appcache" attribute above instead. */
+(function(){
+  if(location.protocol!=="https:")return;
+  if(!("serviceWorker" in navigator))return;
+  window.addEventListener("load",function(){
+    try{navigator.serviceWorker.register("./sw.js").catch(function(){});}catch(e){}
+  });
 })();
 </script>
 </body>

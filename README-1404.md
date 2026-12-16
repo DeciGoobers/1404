@@ -80,7 +80,8 @@ and `blockpool_create` (`82628050`), not assumed.
 
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
-| `index.html` / `h.html` | 5815 | `638a79e491fe19aa` | new; ES5 only |
+| `index.html` / `h.html` | 6335 | `a79263119d6e8736` | new; ES5 only; loads `host.js`, `manifest="cache.appcache"`, registers `sw.js` on https |
+| `host.js` | 20957 | `d122441d28fb2c4e` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |
@@ -90,9 +91,10 @@ and `blockpool_create` (`82628050`), not assumed.
 | `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob |
 | `serve_1404.py` | 31921 | `0ed6d86c20645613` | `serve_zrm.py` + `/jb` + `/jbstat` |
 
-Two rows were re-measured on 2026-12-16 against the files on disk: the page
-was slimmed (7004 B, `03a136d3c4d266ca`) and the server was edited (30044 B,
-`edd7ba4d01c0c815`) after this table was first written.
+The page and the server were edited after this table was first written; the
+rows above were re-measured on 2026-12-16. `chain_afunix.js`, `core.js`,
+`mem.js`, `int64.js`, `rpc_worker.js`, both stages and the HEN blob are
+byte-identical to the hashes above (they are also listed in `cache.appcache`).
 
 The blob's full sha256 is
 `15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe`, and
